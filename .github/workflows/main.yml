@@ -1,0 +1,52 @@
+name: Kizil Ejder APK Derle
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ZIP Dosyasini Ac
+        shell: bash
+        run: |
+          mkdir -p _raw apk_build
+          for z in *.zip; do unzip -o "$z" -d _raw; done
+          SRC_DIR=$(dirname "$(find _raw -name settings.gradle.kts | head -n 1)")
+          cp -r "$SRC_DIR"/. apk_build/
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Android SDK Lisanslari
+        shell: bash
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Kizil Ejder APK Derle
+        working-directory: apk_build
+        run: gradle :kalix-android-sdk:testDebugUnitTest :kizil-ejder-app:assembleDebug --no-daemon
+
+      - name: APK Hazirla
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp apk_build/kizil-ejder-app/build/outputs/apk/debug/kizil-ejder-app-debug.apk dist/KizilEjder-v4.3.1.apk
+
+      - name: APK Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KizilEjder-v4.3.1-APK
+          path: dist/KizilEjder-v4.3.1.apk
+          if-no-files-found: error
